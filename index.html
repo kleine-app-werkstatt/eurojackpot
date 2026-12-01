@@ -64,7 +64,7 @@
 
       <details>
         <summary>Filter &amp; Feinschliff</summary>
-        <label class="check"><input type="checkbox" id="s-unpopular"> Beliebte Zahlen meiden (Geburtstage 1–31, Muster) – <i>senkt das Risiko, einen Gewinn teilen zu müssen</i></label>
+        <label class="check"><input type="checkbox" id="s-unpopular"> Beliebte Zahlen meiden (Geburtstage 1–31, Muster, alte Gewinnzahlen) – <i>senkt das Risiko, einen Gewinn teilen zu müssen</i></label>
         <label class="check"><input type="checkbox" id="s-sum"> Summe im typischen Bereich (mittlere 80 % aller Ziehungen)</label>
         <label class="check"><input type="checkbox" id="s-oddeven"> Gerade/Ungerade gemischt (2:3 oder 3:2)</label>
         <label class="check"><input type="checkbox" id="s-lowhigh"> Klein/Groß gemischt (1–25 / 26–50: 2:3 oder 3:2)</label>
@@ -99,6 +99,12 @@
     <div class="card"><h2>Eurozahlen</h2><div id="st-euro" class="heat euro"></div><p class="small muted">Eurozahlen 11 und 12 gibt es erst seit 25.03.2022 (vorher 1–10, bis Okt. 2014 nur 1–8). Daher wird hier höchstens ab 2022 gezählt.</p></div>
     <div class="card"><h2>Top &amp; Flop</h2><div id="st-top"></div></div>
     <div class="card"><h2>Häufigste Paare</h2><div id="st-pairs"></div></div>
+    <div class="card"><h2>Strategie-Vergleich</h2>
+      <p class="small muted">Hätten heiße, kalte oder überfällige Zahlen in der Vergangenheit besser abgeschnitten als reiner Zufall?
+        Die App spielt jede Strategie rückwirkend über alle Ziehungen durch und vergleicht.</p>
+      <button id="bt-run" class="btn primary wide">Vergleich starten</button>
+      <div id="bt-out" style="margin-top:10px"></div>
+    </div>
     <div class="card"><h2>Verteilungen</h2><div id="st-dist"></div></div>
   </section>
 

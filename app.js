@@ -1,7 +1,7 @@
 /* Jackpot-Statistik – Eurojackpot-Archiv, Statistik und Tipp-Generator. Läuft komplett auf dem Gerät. */
 "use strict";
 
-const APP_VERSION = "1.1 (01.12.2026)";
+const APP_VERSION = "1.2 (01.12.2026)";
 const KEY = "ej.v1";
 const RULES_2022 = "2022-03-25";      // seitdem Eurozahlen 2 aus 12, Ziehung Di + Fr
 const EURO10 = "2014-10-10";          // 2 aus 10 (vorher 2 aus 8)
@@ -103,7 +103,7 @@ function weights(st, strategy, strength, unpopular, isEuro) {
     else if (strategy === "cold") v = Math.pow(1 / hot, k * 2);
     else if (strategy === "overdue") v = Math.pow(due, k * 0.8);
     else if (strategy === "mix") v = Math.pow(hot, k) * Math.pow(due, k * 0.4);
-    if (unpopular && !isEuro && i > 31) v *= 1.6;
+    if (unpopular && !isEuro && i > 31) v *= 2;
     if (unpopular && !isEuro && (i === 7 || i === 3 || i === 11 || i === 13 || i === 19)) v *= 0.8;
     w[i] = Math.max(v, 1e-6);
   }
@@ -121,6 +121,38 @@ function pickWeighted(w, count, fixed, excluded) {
   }
   return out.sort((a, b) => a - b);
 }
+/* ------------------------------------------------------------ Beliebtheit (Schätzung)
+   Annahmen aus bekannten Spielgewohnheiten: Geburtstage (1–31, v. a. 1–12) werden häufiger getippt,
+   Zahlen über 31 seltener; Muster, Zahlenfolgen und alte Gewinnzahlen sind beliebt.
+   Ergebnis: Faktor ggü. einem durchschnittlichen Tipp (1,0 = durchschnittlich). Keine echten Spieldaten! */
+const numPop = (i) => (i <= 12 ? 1.35 : i <= 19 ? 1.25 : i <= 31 ? 1.15 : 0.75) * (i === 7 ? 1.15 : i === 19 ? 1.05 : i === 13 ? 0.9 : 1);
+const POP_MEANLOG = (() => { let s = 0; for (let i = 1; i <= 50; i++) s += Math.log(numPop(i)); return s / 50; })();
+const POP_LEVELS = [[0.6, "sehr unbeliebt", "ok"], [0.85, "unbeliebt", "ok"], [1.3, "durchschnittlich", ""], [2.5, "beliebt", "bad"], [Infinity, "sehr beliebt", "bad"]];
+function popularity(n) {
+  let f = Math.exp(n.reduce((a, i) => a + Math.log(numPop(i)), 0) - 5 * POP_MEANLOG);
+  const why = [];
+  const low = n.filter((x) => x <= 31).length, high = 5 - low;
+  if (low === 5) { f *= 1.5; why.push("nur Zahlen bis 31 (Geburtstage)"); }
+  else if (low === 4) why.push("4 Zahlen bis 31");
+  if (high >= 3) why.push(`${high} Zahlen über 31 (selten gewählt)`);
+  let run = 1, maxRun = 1; for (let i = 1; i < 5; i++) { run = n[i] === n[i - 1] + 1 ? run + 1 : 1; maxRun = Math.max(maxRun, run); }
+  const diffs = n.slice(1).map((x, i) => x - n[i]);
+  if (diffs.every((d) => d === diffs[0])) { f *= 4; why.push("gleichmäßiges Muster"); }
+  else if (maxRun >= 3) { f *= 2; why.push(`${maxRun} Zahlen in Folge`); }
+  for (const k of [5, 7, 10]) if (n.every((x) => x % k === 0)) { f *= 2; why.push(`alle durch ${k} teilbar`); break; }
+  const L = DRAWS[DRAWS.length - 1];
+  if (L) { const same = n.filter((x) => L.n.includes(x)).length; if (same >= 3) { f *= 2; why.push(`${same} Zahlen der letzten Ziehung`); } }
+  const key = n.join(",");
+  if (DRAWS.some((d) => d.n.join(",") === key)) { f *= 3; why.push("frühere Gewinnkombination"); }
+  const [, label, cls] = POP_LEVELS.find(([lim]) => f < lim);
+  return { f, label, cls, why };
+}
+function popChip(n) {
+  const p = popularity(n);
+  return `<span class="chip ${p.cls}" title="${esc(p.why.join(", "))}">Beliebtheit: ${p.label}</span>`;
+}
+function popWhy(n) { const p = popularity(n); return p.why.length ? `<div class="small muted">Beliebtheit (Schätzung): ${esc(p.why.join(" · "))}</div>` : ""; }
+
 function checks(n, s, range, histSet) {
   const sum = n.reduce((a, b) => a + b, 0);
   const odd = n.filter((x) => x % 2).length, low = n.filter((x) => x <= 25).length;
@@ -134,7 +166,7 @@ function checks(n, s, range, histSet) {
   if (s.lowhigh && (low < 2 || low > 3)) fails.push("lowhigh");
   if (s.runs && maxRun > 2) fails.push("runs");
   if (s.decades && Math.max(...Object.values(dec)) > 2) fails.push("decades");
-  if (s.unpopular && (arith || n.filter((x) => x <= 31).length === 5)) fails.push("unpopular");
+  if (s.unpopular && popularity(n).f >= 0.85) fails.push("unpopular");
   return { fails, sum, odd, low, maxRun };
 }
 function generate() {
@@ -265,7 +297,7 @@ function renderPick() {
   $("#pick-euro").classList.add("euro");
   build($("#pick-euro"), 12, s.fixEuro, s.exEuro, 1);
 }
-const FAIL_TXT = { sum: "Summe außerhalb", oddeven: "Gerade/Ungerade", lowhigh: "Klein/Groß", runs: "Zahlenfolge", decades: "Zehnerbereich", unpopular: "beliebtes Muster", history: "schon gezogen" };
+const FAIL_TXT = { sum: "Summe außerhalb", oddeven: "Gerade/Ungerade", lowhigh: "Klein/Groß", runs: "Zahlenfolge", decades: "Zehnerbereich", unpopular: "zu beliebt", history: "schon gezogen" };
 function renderGen(tips) {
   const out = $("#gen-out");
   if (!tips.length) { out.innerHTML = ""; return; }
@@ -280,7 +312,8 @@ function renderGen(tips) {
       <span class="chip">Summe ${t.c.sum}</span><span class="chip">${t.c.odd} ungerade / ${5 - t.c.odd} gerade</span>
       <span class="chip">${t.c.low} klein / ${5 - t.c.low} groß</span>
       ${t.stM.n ? `<span class="chip">${hotN} von 5 öfter als Schnitt</span><span class="chip">${dueN} lange nicht gezogen</span>` : ""}
-      ${t.c.fails.map((f) => `<span class="chip bad">${FAIL_TXT[f]}</span>`).join("")}</div>`;
+      ${popChip(t.n)}
+      ${t.c.fails.filter((f) => f !== "unpopular").map((f) => `<span class="chip bad">${FAIL_TXT[f]}</span>`).join("")}</div>${popWhy(t.n)}`;
     const acts = el("div", "tip-actions");
     const sv = el("button", "btn ghost small", "☆ Speichern");
     sv.addEventListener("click", () => { addTip(t.n, t.e, ""); sv.textContent = "★ Gespeichert"; sv.disabled = true; });
@@ -368,6 +401,60 @@ function heat(box, st, mode, euro) {
   }
 }
 
+/* ------------------------------------------------------------ Strategie-Vergleich (Rückrechnung) */
+const STRATS = [["random", "Reiner Zufall"], ["hot", "Heiße Zahlen"], ["cold", "Kalte Zahlen"], ["overdue", "Überfällige"], ["mix", "Ausgewogen"]];
+function backtestStrategy(strategy, win, strength, perDraw) {
+  const START = 100;
+  let tips = 0, hits = 0, three = 0, ctips = 0, wins = 0;
+  for (let t = START; t < DRAWS.length; t++) {
+    const past = DRAWS.slice(0, t), d = DRAWS[t];
+    const list = win === "all" ? past : past.slice(-Number(win));
+    const wM = weights(stats(list, false), strategy, strength, false, false);
+    const modern = d.d >= RULES_2022;
+    const wE = modern ? weights(stats(past, true), strategy, strength, false, true) : null;
+    for (let k = 0; k < perDraw; k++) {
+      const n = pickWeighted(wM, 5, [], []);
+      const h = n.filter((x) => d.n.includes(x)).length;
+      tips++; hits += h; if (h >= 3) three++;
+      if (modern) { const e = pickWeighted(wE, 2, [], []); ctips++; if (match({ n, e }, d).cls) wins++; }
+    }
+  }
+  return { tips, mean: hits / tips, three: three / tips, ctips, win: ctips ? wins / ctips : 0 };
+}
+async function runBacktest() {
+  const out = $("#bt-out"), btn = $("#bt-run");
+  if (DRAWS.length < 150) { out.innerHTML = `<p class="small muted">Zu wenige Ziehungen im Archiv.</p>`; return; }
+  const s = db.settings, per = 20;
+  btn.disabled = true;
+  const res = [];
+  for (const [key, name] of STRATS) {
+    out.innerHTML = `<p class="small muted">Rechne „${name}“ … (${res.length + 1}/${STRATS.length})</p>`;
+    await new Promise((r) => setTimeout(r, 30));
+    res.push({ key, name, ...backtestStrategy(key, s.window, key === "random" ? 0 : Math.max(1, s.strength), per) });
+  }
+  btn.disabled = false;
+  // Theorie
+  const P3 = (C(5, 3) * C(45, 2) + C(5, 4) * C(45, 1) + 1) / C(50, 5);
+  const total = C(50, 5) * C(12, 2);
+  const PW = CLASSES.reduce((a, [k, j]) => a + C(5, k) * C(45, 5 - k) * C(2, j) * C(10, 2 - j), 0) / total;
+  const VAR = 5 * 0.1 * 0.9 * 45 / 49;                       // Varianz Treffer je Tipp (hypergeometrisch)
+  const pct = (v, d = 2) => (v * 100).toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d }) + " %";
+  const num = (v) => v.toLocaleString("de-DE", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+  const rows = res.map((r) => {
+    const z = (r.mean - 0.5) / Math.sqrt(VAR / r.tips);
+    const verdict = Math.abs(z) < 2 ? `<span class="chip">wie Zufall</span>` : z > 0 ? `<span class="chip ok">auffällig besser</span>` : `<span class="chip bad">auffällig schlechter</span>`;
+    return `<tr><td>${r.name}<br>${verdict}</td><td class="r">${num(r.mean)}</td><td class="r">${pct(r.three)}</td><td class="r">${pct(r.win, 1)}</td></tr>`;
+  });
+  const n = res[0];
+  out.innerHTML = `<table><tr><th>Strategie</th><th class="r">Ø Richtige<br>(von 5)</th><th class="r">3+ Richtige</th><th class="r">Gewinn&shy;quote*</th></tr>
+    ${rows.join("")}
+    <tr><td><i>Theorie (Zufall)</i></td><td class="r"><i>${num(0.5)}</i></td><td class="r"><i>${pct(P3)}</i></td><td class="r"><i>${pct(PW, 1)}</i></td></tr></table>
+    <p class="small muted">Rückwirkend gespielt: je Strategie ${per} Tipps pro Ziehung, jeweils nur mit dem Wissen bis zum Vortag –
+    ${fmtInt(DRAWS.length - 100)} Ziehungen, ${fmtInt(n.tips)} Tipps. Zeitraum &amp; Gewichtung wie im Tipp-Generator eingestellt.
+    *Gewinnquote = Anteil Tipps mit irgendeinem Gewinn, nur Ziehungen seit 25.03.2022 (${fmtInt(n.ctips)} Tipps).<br>
+    „Wie Zufall“ heißt: Der Unterschied zur Theorie liegt im Rahmen normaler Schwankung. Jeder neue Durchlauf ergibt leicht andere Werte.</p>`;
+}
+
 /* ------------------------------------------------------------ Archiv */
 let arLimit = 60;
 function renderArchive() {
@@ -410,6 +497,7 @@ function renderMore() {
       const row = el("div", "tip");
       const sinceWins = since.res.reduce((a, b) => a + b, 0);
       row.innerHTML = `${t.label ? `<b class="small">${esc(t.label)}</b>` : ""}${ballsHTML(t.n, t.e, null, true)}
+        <div class="tip-meta">${popChip(t.n)}</div>${popWhy(t.n)}
         <div class="small muted">Gespeichert am ${fmtDate(t.from)} · seitdem ${sinceWins ? sinceWins + "× gewonnen" + (since.last ? ` (zuletzt ${fmtDate(since.last.d)}: Klasse ${since.last.cls})` : "") : "noch kein Gewinn"}.<br>${backtestText(all)}</div>`;
       const del = el("button", "btn ghost small", "Löschen");
       del.addEventListener("click", () => { if (confirm("Tipp löschen?")) { db.tips = db.tips.filter((x) => x.id !== t.id); save(); renderMore(); renderHome(); } });
@@ -492,6 +580,7 @@ document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("cli
 document.querySelectorAll("#st-window button").forEach((b) => b.addEventListener("click", () => { db.ui.stWindow = b.dataset.w; save(); renderStats(); }));
 document.querySelectorAll("#st-mode button").forEach((b) => b.addEventListener("click", () => { db.ui.stMode = b.dataset.m; save(); renderStats(); }));
 $("#refresh").addEventListener("click", () => refresh(true));
+$("#bt-run").addEventListener("click", runBacktest);
 $("#ar-q").addEventListener("input", () => { arLimit = 60; renderArchive(); });
 $("#ar-more").addEventListener("click", () => { arLimit += 100; renderArchive(); });
 

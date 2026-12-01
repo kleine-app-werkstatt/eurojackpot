@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14213d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Jackpot">
+<title>Jackpot-Statistik</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <h1 id="title">Aktuell</h1>
+  <button id="refresh" class="icon-btn" aria-label="Aktualisieren" title="Aktualisieren">⟳</button>
+</header>
+
+<main>
+  <!-- AKTUELL -->
+  <section id="v-home" class="view active">
+    <div id="home-latest" class="card"></div>
+    <div id="home-next" class="card"></div>
+    <div id="home-mytips" class="card"></div>
+    <div class="card note">
+      <b>Ehrlich gesagt:</b> Jede Ziehung ist reiner Zufall. Keine Statistik erhöht die Chance auf den Jackpot
+      (1 : 139.838.160 pro Tipp). Was tatsächlich hilft: <b>unbeliebte Zahlen</b> spielen – dann musst du einen
+      Gewinn seltener teilen. Die Option findest du im Tipp-Generator.
+    </div>
+  </section>
+
+  <!-- TIPPS -->
+  <section id="v-tips" class="view">
+    <div class="card">
+      <h2>Tipp-Generator</h2>
+      <label class="row">Strategie
+        <select id="s-strategy">
+          <option value="mix">Ausgewogen (häufig + überfällig)</option>
+          <option value="hot">Heiße Zahlen (oft gezogen)</option>
+          <option value="cold">Kalte Zahlen (selten gezogen)</option>
+          <option value="overdue">Überfällige Zahlen (lange nicht gezogen)</option>
+          <option value="random">Reiner Zufall</option>
+        </select>
+      </label>
+      <label class="row">Zeitraum für die Statistik
+        <select id="s-window">
+          <option value="all">Alle Ziehungen</option>
+          <option value="104">Letzte 104 Ziehungen (≈ 1 Jahr)</option>
+          <option value="52">Letzte 52 Ziehungen (≈ ½ Jahr)</option>
+          <option value="26">Letzte 26 Ziehungen (≈ 3 Monate)</option>
+        </select>
+      </label>
+      <label class="row">Gewichtung
+        <input id="s-strength" type="range" min="0" max="3" step="1">
+        <span id="s-strength-l" class="muted small"></span>
+      </label>
+      <label class="row">Anzahl Tipps
+        <input id="s-count" type="number" min="1" max="12" inputmode="numeric">
+      </label>
+
+      <details>
+        <summary>Filter &amp; Feinschliff</summary>
+        <label class="check"><input type="checkbox" id="s-unpopular"> Beliebte Zahlen meiden (Geburtstage 1–31, Muster) – <i>senkt das Risiko, einen Gewinn teilen zu müssen</i></label>
+        <label class="check"><input type="checkbox" id="s-sum"> Summe im typischen Bereich (mittlere 80 % aller Ziehungen)</label>
+        <label class="check"><input type="checkbox" id="s-oddeven"> Gerade/Ungerade gemischt (2:3 oder 3:2)</label>
+        <label class="check"><input type="checkbox" id="s-lowhigh"> Klein/Groß gemischt (1–25 / 26–50: 2:3 oder 3:2)</label>
+        <label class="check"><input type="checkbox" id="s-runs"> Höchstens 2 aufeinanderfolgende Zahlen</label>
+        <label class="check"><input type="checkbox" id="s-decades"> Höchstens 2 Zahlen aus demselben Zehnerbereich</label>
+        <label class="check"><input type="checkbox" id="s-nohistory"> Keine Kombination, die schon einmal gezogen wurde</label>
+        <p class="small muted">Zahlen antippen: 1× = fest im Tipp (grün), 2× = ausgeschlossen (rot), 3× = neutral.</p>
+        <div class="small b">Gewinnzahlen (5 aus 50)</div>
+        <div id="pick-main" class="pick"></div>
+        <div class="small b">Eurozahlen (2 aus 12)</div>
+        <div id="pick-euro" class="pick"></div>
+        <button id="pick-reset" class="btn ghost small">Auswahl zurücksetzen</button>
+      </details>
+
+      <button id="gen" class="btn primary wide">Tipps erzeugen</button>
+    </div>
+    <div id="gen-out"></div>
+  </section>
+
+  <!-- STATISTIK -->
+  <section id="v-stats" class="view">
+    <div class="card">
+      <div class="seg" id="st-window">
+        <button data-w="all">Alle</button><button data-w="since22">Seit 2022</button><button data-w="104">104</button><button data-w="52">52</button>
+      </div>
+      <div class="seg" id="st-mode">
+        <button data-m="freq">Häufigkeit</button><button data-m="gap">Nicht gezogen seit</button>
+      </div>
+      <p id="st-info" class="small muted"></p>
+    </div>
+    <div class="card"><h2>Gewinnzahlen 1–50</h2><div id="st-main" class="heat"></div><div id="st-main-legend" class="legend small muted"></div><div id="st-tip" class="small tipline">Zahl antippen für Details.</div></div>
+    <div class="card"><h2>Eurozahlen</h2><div id="st-euro" class="heat euro"></div><p class="small muted">Eurozahlen 11 und 12 gibt es erst seit 25.03.2022 (vorher 1–10, bis Okt. 2014 nur 1–8). Daher wird hier höchstens ab 2022 gezählt.</p></div>
+    <div class="card"><h2>Top &amp; Flop</h2><div id="st-top"></div></div>
+    <div class="card"><h2>Häufigste Paare</h2><div id="st-pairs"></div></div>
+    <div class="card"><h2>Verteilungen</h2><div id="st-dist"></div></div>
+  </section>
+
+  <!-- ARCHIV -->
+  <section id="v-archive" class="view">
+    <div class="card">
+      <input id="ar-q" type="search" placeholder="Suche: Jahr (2024), Datum (27.12.) oder Zahlen (7 23)">
+      <p id="ar-info" class="small muted"></p>
+    </div>
+    <div id="ar-list" class="card list"></div>
+    <button id="ar-more" class="btn ghost wide">Mehr anzeigen</button>
+  </section>
+
+  <!-- MEHR -->
+  <section id="v-more" class="view">
+    <div class="card">
+      <h2>Meine Tipps</h2>
+      <div id="my-tips"></div>
+      <details>
+        <summary>Eigenen Tipp eintragen</summary>
+        <div class="entry">
+          <input id="mt-n" placeholder="5 Gewinnzahlen, z. B. 3 14 21 33 47" inputmode="numeric">
+          <input id="mt-e" placeholder="2 Eurozahlen, z. B. 2 11" inputmode="numeric">
+          <input id="mt-label" placeholder="Name (optional)">
+          <button id="mt-add" class="btn primary">Tipp speichern</button>
+        </div>
+      </details>
+    </div>
+    <div class="card">
+      <h2>Ziehung von Hand eintragen</h2>
+      <p class="small muted">Falls die automatische Aktualisierung einmal hängt. Wird überschrieben, sobald die offizielle Ziehung geladen ist.</p>
+      <div class="entry">
+        <input id="md-d" type="date">
+        <input id="md-n" placeholder="5 Gewinnzahlen" inputmode="numeric">
+        <input id="md-e" placeholder="2 Eurozahlen" inputmode="numeric">
+        <button id="md-add" class="btn primary">Ziehung speichern</button>
+      </div>
+      <div id="md-list" class="small"></div>
+    </div>
+    <div class="card">
+      <h2>Gewinnklassen &amp; Chancen</h2>
+      <div id="odds"></div>
+    </div>
+    <div class="card">
+      <h2>Daten</h2>
+      <p id="data-info" class="small muted"></p>
+      <div class="btns">
+        <button id="exp" class="btn ghost">Meine Daten sichern</button>
+        <label class="btn ghost">Sicherung laden<input id="imp" type="file" accept=".json,application/json" hidden></label>
+        <button id="csv" class="btn ghost">Archiv als CSV</button>
+      </div>
+      <p class="small muted">Alles bleibt auf diesem Gerät. Kein Konto, keine Werbung, keine Weitergabe.
+        Keine Gewähr für die Richtigkeit der Zahlen – verbindlich sind nur die offiziellen Gewinnzahlen.
+        Glücksspiel kann süchtig machen. Hilfe: BZgA-Telefon 0800 1 37 27 00 (kostenlos).</p>
+      <p class="small muted" id="ver"></p>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button data-v="home" class="active"><span>●</span>Aktuell</button>
+  <button data-v="tips"><span>✦</span>Tipps</button>
+  <button data-v="stats"><span>▦</span>Statistik</button>
+  <button data-v="archive"><span>☰</span>Archiv</button>
+  <button data-v="more"><span>⋯</span>Mehr</button>
+</nav>
+<div id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>

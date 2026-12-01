@@ -28,12 +28,10 @@ UA = "Mozilla/5.0 (compatible; eurojackpot-archive-bot; private use)"
 
 # Quellen pro Jahr. Reihenfolge = Priorität. Format wird generisch erkannt (HTML oder JSON).
 SOURCES = [
-    "https://www.lotto.de/api/stats/entities.eurojackpot/draws/{y}",
     "https://www.euro-jackpot.net/de/gewinnzahlen-archiv-{y}",
     "https://www.euro-jackpot.net/gewinnzahlen-archiv-{y}",
 ]
 LATEST = [
-    "https://www.lotto.de/api/stats/entities.eurojackpot/last",
     "https://www.euro-jackpot.net/de/gewinnzahlen",
 ]
 

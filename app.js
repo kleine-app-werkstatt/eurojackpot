@@ -1,7 +1,7 @@
 /* Jackpot-Statistik – Eurojackpot-Archiv, Statistik und Tipp-Generator. Läuft komplett auf dem Gerät. */
 "use strict";
 
-const APP_VERSION = "1.0 (01.12.2026)";
+const APP_VERSION = "1.1 (01.12.2026)";
 const KEY = "ej.v1";
 const RULES_2022 = "2022-03-25";      // seitdem Eurozahlen 2 aus 12, Ziehung Di + Fr
 const EURO10 = "2014-10-10";          // 2 aus 10 (vorher 2 aus 8)
@@ -58,6 +58,7 @@ async function refresh(manual) {
     if (!r.ok) throw new Error("HTTP " + r.status);
     const data = await r.json();
     const oldLast = DRAWS.length ? DRAWS[DRAWS.length - 1].d : null;
+    refresh.at = new Date();
     db.official = data; save(); mergeDraws(); renderAll();
     const newLast = DRAWS.length ? DRAWS[DRAWS.length - 1].d : null;
     if (manual) toast(newLast && newLast !== oldLast ? "Neue Ziehung vom " + fmtDate(newLast) + " geladen" : "Alles aktuell");
@@ -420,6 +421,7 @@ function renderMore() {
   const off = db.official;
   $("#data-info").textContent = off ? `${fmtInt(off.count || off.draws.length)} offizielle Ziehungen, Stand ${new Date(off.updated).toLocaleString("de-DE")}.` : "Noch keine Daten geladen.";
   $("#ver").textContent = "Version " + APP_VERSION;
+  renderUpdInfo();
 
   // Gewinnklassen mit exakten Wahrscheinlichkeiten
   const total = C(50, 5) * C(12, 2);
@@ -428,7 +430,21 @@ function renderMore() {
   $("#odds").innerHTML = `<table><tr><th>Klasse</th><th>Richtige</th><th class="r">Chance je Tipp</th></tr>${rows.join("")}</table>
     <p class="small muted">Irgendein Gewinn: etwa 1 : ${Math.round(total / sum)}. Ausgeschüttet werden rund 50 % der Einsätze, d. h. im Schnitt fließt pro 2 € Einsatz etwa 1 € zurück.</p>`;
 }
+function renderUpdInfo() {
+  const L = DRAWS[DRAWS.length - 1];
+  const off = db.official;
+  const nd = nextDraw();
+  const auto = new Date(nd.getTime() + 60 * 60000); // erster Abruf ca. 21:50 Uhr
+  const stale = L && (Date.now() - parseISO(L.d).getTime()) > 5 * 864e5;
+  $("#upd-info").innerHTML =
+    `Letzte Ziehung im Archiv: <b>${L ? fmtDate(L.d, true) : "–"}</b><br>` +
+    `Zuletzt geprüft: ${refresh.at ? refresh.at.toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "–"}` +
+    (off?.updated ? ` · Daten vom ${new Date(off.updated).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })}` : "") + `<br>` +
+    `Nächste Ziehung ${WD[nd.getDay()]}, ${nd.toLocaleDateString("de-DE")} – in der App ab ca. ${String(auto.getHours()).padStart(2, "0")}:${String(auto.getMinutes()).padStart(2, "0")} Uhr, spätestens am nächsten Morgen.` +
+    (stale ? `<br><span style="color:var(--bad)">Achtung: Die letzte Ziehung ist älter als 5 Tage – die automatische Aktualisierung hängt evtl. Bitte Bescheid geben.</span>` : "");
+}
 function bindMore() {
+  $("#upd-now").addEventListener("click", () => refresh(true));
   $("#mt-add").addEventListener("click", () => {
     const n = readNums("#mt-n", 5, 50), e = readNums("#mt-e", 2, 12);
     if (!n || !e) { toast("Bitte 5 verschiedene Zahlen (1–50) und 2 Eurozahlen (1–12)"); return; }

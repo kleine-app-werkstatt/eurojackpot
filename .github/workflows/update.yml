@@ -3,6 +3,7 @@ name: Ziehungen aktualisieren
 on:
   schedule:
     # Ziehung Di + Fr ca. 20–21 Uhr (MEZ). Zeiten in UTC, mit Wiederholung am Folgetag.
+    - cron: "50 20 * * 2,5"
     - cron: "40 21 * * 2,5"
     - cron: "15 23 * * 2,5"
     - cron: "20 5 * * 3,6"

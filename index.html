@@ -115,6 +115,12 @@
   <!-- MEHR -->
   <section id="v-more" class="view">
     <div class="card">
+      <h2>Ziehungen aktualisieren</h2>
+      <p class="small muted">Neue Ziehungen kommen <b>automatisch</b> – nichts von Hand eintragen nötig. Der Knopf holt sofort den neuesten Stand.</p>
+      <button id="upd-now" class="btn primary wide">⟳ Jetzt aktualisieren</button>
+      <div id="upd-info" class="small" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
       <h2>Meine Tipps</h2>
       <div id="my-tips"></div>
       <details>
@@ -128,8 +134,9 @@
       </details>
     </div>
     <div class="card">
-      <h2>Ziehung von Hand eintragen</h2>
-      <p class="small muted">Falls die automatische Aktualisierung einmal hängt. Wird überschrieben, sobald die offizielle Ziehung geladen ist.</p>
+      <details>
+      <summary>Notfall: Ziehung von Hand eintragen</summary>
+      <p class="small muted">Nur nötig, falls die automatische Aktualisierung einmal hängt. Wird ersetzt, sobald die offizielle Ziehung geladen ist.</p>
       <div class="entry">
         <input id="md-d" type="date">
         <input id="md-n" placeholder="5 Gewinnzahlen" inputmode="numeric">
@@ -137,6 +144,7 @@
         <button id="md-add" class="btn primary">Ziehung speichern</button>
       </div>
       <div id="md-list" class="small"></div>
+      </details>
     </div>
     <div class="card">
       <h2>Gewinnklassen &amp; Chancen</h2>

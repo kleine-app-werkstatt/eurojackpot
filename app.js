@@ -1,7 +1,7 @@
 /* Jackpot-Statistik – Eurojackpot-Archiv, Statistik und Tipp-Generator. Läuft komplett auf dem Gerät. */
 "use strict";
 
-const APP_VERSION = "1.2 (01.12.2026)";
+const APP_VERSION = "1.3 (01.12.2026)";
 const KEY = "ej.v1";
 const RULES_2022 = "2022-03-25";      // seitdem Eurozahlen 2 aus 12, Ziehung Di + Fr
 const EURO10 = "2014-10-10";          // 2 aus 10 (vorher 2 aus 8)
@@ -590,4 +590,12 @@ bindMore();
 renderAll();
 refresh(false);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(false); });
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+// Updates: neue Version sofort laden (iPhone-Home-Bildschirm-Apps laden sonst nicht neu)
+if ("serviceWorker" in navigator) {
+  const had = !!navigator.serviceWorker.controller; let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (had && !reloaded) { reloaded = true; location.reload(); } });
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
+    reg.update().catch(() => {});
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
+}
